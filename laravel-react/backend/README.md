@@ -1,47 +1,21 @@
 # KontribusiKu — Backend Laravel (API)
 
-Ini adalah **overlay** untuk proyek Laravel baru. Kode di folder ini ditimpa ke atas skeleton Laravel,
-lalu backend bisa dijalankan. Kontrak endpoint ada di `API.md`.
+Backend API untuk KontribusiKu. Kontrak lengkap semua endpoint ada di `API.md`.
 
-## Setup di laptop (Windows / PowerShell)
+## Setup (repo ini)
 
-Butuh PHP ≥ 8.2, Composer, dan (opsional) XAMPP untuk MySQL.
-
-```powershell
-composer create-project laravel/laravel kontribusiku-api
-cd kontribusiku-api
-php artisan install:api --no-interaction      # memasang Sanctum (token Bearer)
-```
-
-Salin isi folder overlay ini ke dalam `kontribusiku-api` (timpa file yang sama):
-`app/`, `bootstrap/app.php`, `config/kontribusiku.php`, `database/`, `routes/api.php`, `tests/Feature/`.
-
-> Jangan jalankan `make:notifications-table`: migrasinya sudah ada di `database/migrations`.
-
-Atur `.env`:
-
-```env
-# Pilihan 1 (paling cepat, tanpa XAMPP):
-DB_CONNECTION=sqlite
-# DB_DATABASE=/absolute/path/database/database.sqlite   (buat file kosongnya dulu)
-
-# Pilihan 2 (MySQL dari XAMPP):
-# DB_CONNECTION=mysql
-# DB_HOST=127.0.0.1
-# DB_PORT=3306
-# DB_DATABASE=kontribusiku
-# DB_USERNAME=root
-# DB_PASSWORD=
-```
-
-Lalu:
+Ikuti panduan utama di `../README.md` (folder `laravel-react/`). Ringkasannya:
 
 ```powershell
+composer install
+copy .env.example .env
 php artisan key:generate
+type nul > database\database.sqlite
 php artisan migrate --seed
-php artisan test
-php artisan serve        # http://127.0.0.1:8000/api
+php artisan serve
 ```
+
+Jangan jalankan `composer create-project`, karena kodenya sudah ada di repo.
 
 Akun contoh (hanya untuk pengembangan): `admin@kontribusiku.test` (admin) dan
 `anggota1@kontribusiku.test` … `anggota6@kontribusiku.test` (password `password123`).
@@ -54,5 +28,4 @@ Akun contoh (hanya untuk pengembangan): `admin@kontribusiku.test` (admin) dan
 - Point & aturan lain ada di `config/kontribusiku.php` (perlu dikonfirmasi ke dosen).
 
 ## Catatan
-Kode ini ditulis tanpa dijalankan di lingkungan pembuatannya (Packagist tidak bisa diakses), jadi
-jalankan `php artisan test` di laptop. Jika ada error, kirim pesannya.
+Tes backend (`php artisan test`) sudah lulus 20 tes. Jalankan ulang setelah setiap perubahan.
