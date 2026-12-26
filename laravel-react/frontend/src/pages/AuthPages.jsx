@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { errorText } from '../hooks.js';
+import logoParamadina from '../assets/logo-paramadina.png';
 
 export function Login() {
   const { user, login } = useAuth();
@@ -29,7 +30,11 @@ export function Login() {
   return (
     <div className="auth">
       <form className="card auth-card stack" onSubmit={submit} noValidate>
-        <h1>Masuk</h1>
+        <img src={logoParamadina} alt="Universitas Paramadina" className="auth-logo-img" />
+        <div className="center">
+          <h1>Masuk ke KontribusiKu</h1>
+          <p className="muted small" style={{ margin: '4px 0 0' }}>Workspace kolaborasi &amp; kontribusi tim.</p>
+        </div>
         <label className="field">
           <span>Email</span>
           <input type="email" autoComplete="username" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
@@ -40,7 +45,7 @@ export function Login() {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary block" disabled={busy}>Masuk</button>
-        <p className="muted">Belum punya akun? <Link to="/register">Daftar</Link></p>
+        <p className="muted small center" style={{ margin: 0 }}>Belum punya akun? <Link to="/register">Daftar</Link></p>
       </form>
     </div>
   );
@@ -73,14 +78,18 @@ export function Register() {
   return (
     <div className="auth">
       <form className="card auth-card stack" onSubmit={submit} noValidate>
-        <h1>Daftar</h1>
+        <img src={logoParamadina} alt="Universitas Paramadina" className="auth-logo-img" />
+        <div className="center">
+          <h1>Buat akun</h1>
+          <p className="muted small" style={{ margin: '4px 0 0' }}>Mulai kelola proyek timmu dengan rapi.</p>
+        </div>
         <label className="field"><span>Nama</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
         <label className="field"><span>Email</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
         <label className="field"><span>Password</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
         <label className="field"><span>Ulangi password</span><input type="password" value={form.password_confirmation} onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })} /></label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary block" disabled={busy}>Daftar</button>
-        <p className="muted">Sudah punya akun? <Link to="/login">Masuk</Link></p>
+        <p className="muted small center" style={{ margin: 0 }}>Sudah punya akun? <Link to="/login">Masuk</Link></p>
       </form>
     </div>
   );

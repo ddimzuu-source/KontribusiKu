@@ -36,7 +36,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('version');
             $table->string('type', 5); // file | link
-            $table->string('link_url')->nullable();
+            $table->string('link_url', 500)->nullable();
             $table->string('file_path')->nullable();
             $table->string('file_name')->nullable();
             $table->text('note')->nullable();
