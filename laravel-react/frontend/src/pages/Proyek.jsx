@@ -1,37 +1,48 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useAsync, errorText } from '../hooks.js';
-import { ROLE_LABEL, fmtDate } from '../format.js';
+import { FolderCard } from './Dashboard.jsx';
 
 export default function Proyek() {
   const list = useAsync(() => api('GET', '/projects'), []);
   const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState('all');
+
+  const all = list.data?.data ?? [];
+  const items = all.filter((p) => {
+    if (filter === 'active') return p.status === 'active';
+    if (filter === 'archived') return p.status === 'archived';
+    return true;
+  });
 
   return (
-    <div className="stack">
-      <div className="row between wrap">
-        <h1>Proyek</h1>
+    <div className="stack" style={{ gap: 20 }}>
+      <div className="section-head">
+        <div className="section-title">
+          <h1>Proyek</h1>
+          <span className="count-pill">{items.length}</span>
+        </div>
         <button className="btn primary" onClick={() => setCreating(true)}>+ Proyek baru</button>
       </div>
+
+      <div className="filter-pills">
+        <button className={`filter-pill${filter === 'all' ? ' active' : ''}`} onClick={() => setFilter('all')}>Semua</button>
+        <button className={`filter-pill${filter === 'active' ? ' active' : ''}`} onClick={() => setFilter('active')}>Aktif</button>
+        <button className={`filter-pill${filter === 'archived' ? ' active' : ''}`} onClick={() => setFilter('archived')}>Diarsipkan</button>
+      </div>
+
       {list.loading && <p className="muted">Memuat…</p>}
       {list.error && <p className="error">{errorText(list.error)}</p>}
-      {list.data && list.data.data.length === 0 && <p className="muted">Belum ada proyek.</p>}
-      <div className="grid-cards">
-        {list.data?.data.map((p) => {
-          const pct = p.tasks_count ? Math.round((p.done_count / p.tasks_count) * 100) : 0;
-          return (
-            <Link key={p.id} to={`/proyek/${p.id}`} className="card project-card" data-testid="project-card">
-              <div className="row between"><strong>{p.title}</strong><span className="chip">{ROLE_LABEL[p.my_role] ?? '—'}</span></div>
-              <div className="muted small">Deadline {fmtDate(p.deadline)} · {p.status === 'archived' ? 'Diarsipkan' : 'Aktif'}</div>
-              <div className="progress" aria-label={`Progres ${pct}%`}><span style={{ width: `${pct}%` }} /></div>
-              <div className="muted small">{p.done_count}/{p.tasks_count} tugas selesai</div>
-            </Link>
-          );
-        })}
+      {list.data && items.length === 0 && (
+        <div className="card"><p className="muted" style={{ margin: 0 }}>Belum ada proyek.</p></div>
+      )}
+
+      <div className="folders-grid">
+        {items.map((p) => <FolderCard key={p.id} p={p} />)}
       </div>
+
       {creating && <CreateProject onClose={() => setCreating(false)} onSaved={() => { setCreating(false); list.reload(); }} />}
     </div>
   );

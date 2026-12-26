@@ -28,6 +28,7 @@ export default function ProyekDetail() {
 
   const p = project.data.data;
   const isLeader = p.my_role === 'leader';
+  const isArchived = p.status === 'archived';
 
   const toggleArchive = async () => {
     try {
@@ -73,21 +74,20 @@ export default function ProyekDetail() {
         ))}
       </nav>
 
-      {tab === 'tugas' && <TasksTab project={p} isLeader={isLeader} />}
-      {tab === 'anggota' && <MembersTab project={p} isLeader={isLeader} onChange={project.reload} />}
-      {tab === 'komentar' && <ProjectComments project={p} isLeader={isLeader} />}
-      {tab === 'chat' && <Chat projectId={p.id} />}
+      {tab === 'tugas' && <TasksTab project={p} isLeader={isLeader} isArchived={isArchived} />}
+      {tab === 'anggota' && <MembersTab project={p} isLeader={isLeader} isArchived={isArchived} onChange={project.reload} />}
+      {tab === 'komentar' && <ProjectComments project={p} isLeader={isLeader} isArchived={isArchived} />}
+      {tab === 'chat' && <Chat projectId={p.id} isArchived={isArchived} />}
     </div>
   );
 }
 
-function TasksTab({ project, isLeader }) {
+function TasksTab({ project, isLeader, isArchived }) {
   const tasks = useAsync(() => api('GET', `/projects/${project.id}/tasks`), [project.id]);
   const [creating, setCreating] = useState(false);
-  const toast = useToast();
   return (
     <section className="stack">
-      {isLeader && <div><button className="btn primary" onClick={() => setCreating(true)}>+ Tugas di proyek ini</button></div>}
+      {isLeader && !isArchived && <div><button className="btn primary" onClick={() => setCreating(true)}>+ Tugas di proyek ini</button></div>}
       {tasks.data?.data.length === 0 && <p className="muted">Belum ada tugas.</p>}
       <ul className="task-list">
         {tasks.data?.data.map((t) => (
@@ -105,7 +105,7 @@ function TasksTab({ project, isLeader }) {
           <TaskForm
             projectId={project.id}
             members={project.members}
-            onSaved={() => { setCreating(false); tasks.reload(); toast('Tugas dibuat'); }}
+            onSaved={() => { setCreating(false); tasks.reload(); }}
             onCancel={() => setCreating(false)}
           />
         </Modal>
@@ -114,7 +114,7 @@ function TasksTab({ project, isLeader }) {
   );
 }
 
-function MembersTab({ project, isLeader, onChange }) {
+function MembersTab({ project, isLeader, isArchived, onChange }) {
   const { user } = useAuth();
   const toast = useToast();
   const [q, setQ] = useState('');
@@ -158,20 +158,20 @@ function MembersTab({ project, isLeader, onChange }) {
           <li key={m.id} className="row between wrap member-row" data-testid="member-row">
             <span><strong>{m.name}</strong> <span className="muted small">{m.email}</span></span>
             <div className="row wrap">
-              {isLeader && m.id !== user.id && (
+              {isLeader && !isArchived && m.id !== user.id && (
                 <select aria-label={`Peran ${m.name}`} value={m.role} onChange={(e) => setRole(m.id, e.target.value)}>
                   <option value="member">Anggota</option>
                   <option value="leader">Jadikan leader</option>
                 </select>
               )}
-              {!isLeader || m.id === user.id ? <span className="chip">{ROLE_LABEL[m.role]}</span> : null}
-              {isLeader && m.role !== 'leader' && <button className="btn ghost small" onClick={() => remove(m.id, m.name)}>Keluarkan</button>}
+              {!isLeader || isArchived || m.id === user.id ? <span className="chip">{ROLE_LABEL[m.role]}</span> : null}
+              {isLeader && !isArchived && m.role !== 'leader' && <button className="btn ghost small" onClick={() => remove(m.id, m.name)}>Keluarkan</button>}
             </div>
           </li>
         ))}
       </ul>
 
-      {isLeader && (
+      {isLeader && !isArchived && (
         <div className="card stack">
           <h2>Tambah anggota</h2>
           <input aria-label="Cari anggota" placeholder="Cari nama atau email (min. 2 huruf)" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -189,7 +189,7 @@ function MembersTab({ project, isLeader, onChange }) {
   );
 }
 
-function ProjectComments({ project, isLeader }) {
+function ProjectComments({ project, isLeader, isArchived }) {
   const toast = useToast();
   const list = useAsync(() => api('GET', `/projects/${project.id}/comments`), [project.id]);
   const [body, setBody] = useState('');
@@ -227,31 +227,33 @@ function ProjectComments({ project, isLeader }) {
           </li>
         ))}
       </ul>
-      {isLeader
+      {isLeader && !isArchived
         ? (
           <form className="row wrap" onSubmit={send}>
             <input aria-label="Tulis komentar proyek" placeholder="Tulis pengumuman untuk anggota" value={body} onChange={(e) => setBody(e.target.value)} style={{ flex: 1 }} />
             <button className="btn primary">Kirim</button>
           </form>
         )
-        : <p className="muted small">Hanya leader yang menulis komentar proyek. Anda bisa membaca semuanya.</p>}
+        : <p className="muted small">{isArchived ? 'Proyek sudah diarsipkan.' : 'Hanya leader yang menulis komentar proyek. Anda bisa membaca semuanya.'}</p>}
     </section>
   );
 }
 
-function Chat({ projectId }) {
+function Chat({ projectId, isArchived }) {
   const toast = useToast();
   const { user } = useAuth();
   const [messages, setMessages] = useState([]);
   const [body, setBody] = useState('');
   const lastId = useRef(0);
+  const activeProject = useRef(projectId);
   const box = useRef(null);
 
-  const poll = async () => {
+  const poll = async (targetId = activeProject.current) => {
     try {
-      const r = await api('GET', `/projects/${projectId}/messages?after_id=${lastId.current}`);
+      const r = await api('GET', `/projects/${targetId}/messages?after_id=${lastId.current}`);
+      if (activeProject.current !== targetId) return;
       if (r.data.length) {
-        lastId.current = r.data[r.data.length - 1].id;
+        lastId.current = Math.max(lastId.current, r.data[r.data.length - 1].id);
         setMessages((prev) => [...prev, ...r.data.filter((m) => !prev.some((x) => x.id === m.id))]);
       }
     } catch {
@@ -260,11 +262,15 @@ function Chat({ projectId }) {
   };
 
   useEffect(() => {
+    activeProject.current = projectId;
     setMessages([]);
     lastId.current = 0;
-    poll();
-    const id = setInterval(poll, 3000);
-    return () => clearInterval(id);
+    poll(projectId);
+    const id = setInterval(() => poll(projectId), 3000);
+    return () => {
+      activeProject.current = null;
+      clearInterval(id);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
@@ -279,8 +285,8 @@ function Chat({ projectId }) {
     try {
       const r = await api('POST', `/projects/${projectId}/messages`, { body: text });
       setBody('');
-      setMessages((prev) => [...prev, r.data]);
-      lastId.current = r.data.id;
+      setMessages((prev) => (prev.some((x) => x.id === r.data.id) ? prev : [...prev, r.data]));
+      lastId.current = Math.max(lastId.current, r.data.id);
     } catch (err) {
       toast(errorText(err), 'err');
     }
@@ -297,11 +303,15 @@ function Chat({ projectId }) {
           </div>
         ))}
       </div>
-      <form className="row wrap" onSubmit={send}>
-        <input aria-label="Pesan chat" placeholder="Tulis pesan…" maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} style={{ flex: 1 }} />
-        <button className="btn primary">Kirim</button>
-      </form>
-      <small className="muted">Pesan diperbarui otomatis tiap 3 detik.</small>
+      {isArchived ? (
+        <small className="muted">Proyek sudah diarsipkan. Chat hanya dapat dibaca.</small>
+      ) : (
+        <form className="row wrap" onSubmit={send}>
+          <input aria-label="Pesan chat" placeholder="Tulis pesan…" maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} style={{ flex: 1 }} />
+          <button className="btn primary">Kirim</button>
+        </form>
+      )}
+      {!isArchived && <small className="muted">Pesan diperbarui otomatis tiap 3 detik.</small>}
     </section>
   );
 }

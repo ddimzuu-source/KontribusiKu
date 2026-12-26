@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { PinChip, StatusChip } from '../components/Chips.jsx';
+import { PinChip, StatusChip, UrgencyBar, getTaskUrgency } from '../components/Chips.jsx';
+import { UserAvatar } from '../components/Layout.jsx';
 import Modal from '../components/Modal.jsx';
 import TaskForm from '../components/TaskForm.jsx';
 import { useAsync, errorText } from '../hooks.js';
 import { STATUS_LABEL, fmtDate } from '../format.js';
-
 
 export default function Tugas() {
   const [mine, setMine] = useState(false);
@@ -22,39 +22,84 @@ export default function Tugas() {
 
   const projects = useAsync(() => api('GET', '/projects'), []);
   const leaderProjects = useMemo(() => (projects.data?.data ?? []).filter((p) => p.my_role === 'leader' && p.status === 'active'), [projects.data]);
+  const list = tasks.data?.data ?? [];
 
   return (
-    <div className="stack">
-      <div className="row between wrap">
-        <h1>Tugas</h1>
+    <div className="stack" style={{ gap: 18 }}>
+      <div className="section-head">
+        <div className="section-title">
+          <h1>Tugas</h1>
+          <span className="count-pill">{list.length}</span>
+        </div>
         {leaderProjects.length > 0 && <button className="btn primary" onClick={() => setCreating(true)}>+ Tugas baru</button>}
       </div>
 
-      <div className="row wrap">
-        <label className="check"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Hanya tugas saya</label>
-        <select aria-label="Filter status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Semua status</option>
-          {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+      <div className="row between wrap">
+        <div className="filter-pills">
+          <button className={`filter-pill${status === '' ? ' active' : ''}`} onClick={() => setStatus('')}>Semua</button>
+          {Object.entries(STATUS_LABEL).map(([k, v]) => (
+            <button key={k} className={`filter-pill${status === k ? ' active' : ''}`} onClick={() => setStatus(k)}>{v}</button>
+          ))}
+        </div>
+        <label className="check small">
+          <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Hanya tugas saya
+        </label>
       </div>
 
       {tasks.loading && <p className="muted">Memuat…</p>}
       {tasks.error && <p className="error">{errorText(tasks.error)}</p>}
-      {tasks.data && tasks.data.data.length === 0 && <p className="muted">Belum ada tugas.</p>}
+      {tasks.data && list.length === 0 && (
+        <div className="card"><p className="muted" style={{ margin: 0 }}>Belum ada tugas.</p></div>
+      )}
 
-      <ul className="task-list">
-        {tasks.data?.data.map((t) => (
-          <li key={t.id} className={`card task-item ${t.pinned ? 'pinned' : ''}`} data-testid="task-item">
-            <div className="row between wrap">
-              <Link to={`/tugas/${t.id}`} className="task-title">{t.title}</Link>
-              <div className="row"><PinChip task={t} /><StatusChip status={t.status} /></div>
-            </div>
-            <div className="muted small">
-              {t.project_title} · deadline {fmtDate(t.deadline)} · {t.assignees.map((a) => a.name).join(', ') || 'Belum ada penerima'} · 💬 {t.comments_count}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {list.length > 0 && (
+        <div className="file-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tugas</th>
+                <th>Proyek</th>
+                <th>Penerima</th>
+                <th>Status</th>
+                <th>Deadline</th>
+                <th>Komentar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((t) => {
+                const u = getTaskUrgency(t);
+                return (
+                <tr key={t.id} data-testid="task-item" className={`task-row urgency-row-${u.level}`}>
+                  <td>
+                    <div className="file-cell" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 5 }}>
+                      <div className="row" style={{ gap: 8, width: '100%' }}>
+                        <Link to={`/tugas/${t.id}`} className="file-title">{t.title}</Link>
+                        {t.pinned && <PinChip task={t} />}
+                      </div>
+                      <UrgencyBar task={t} />
+                    </div>
+                  </td>
+                  <td className="muted">{t.project_title}</td>
+                  <td>
+                    {t.assignees.length ? (
+                      <div className="row" style={{ gap: 6 }}>
+                        <UserAvatar name={t.assignees[0].name} size="sm" />
+                        <span className="small">{t.assignees.map((a) => a.name).join(', ')}</span>
+                      </div>
+                    ) : (
+                      <span className="subtle small">—</span>
+                    )}
+                  </td>
+                  <td><StatusChip status={t.status} /></td>
+                  <td className="muted small" style={{ whiteSpace: 'nowrap' }}>{fmtDate(t.deadline)}</td>
+                  <td className="muted small">{t.comments_count}</td>
+                </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {creating && (
         <CreateTaskModal projects={leaderProjects} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); tasks.reload(); }} />
