@@ -13,6 +13,9 @@ export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const BASE = import.meta.env.VITE_API_URL || '/api';
 const TOKEN_KEY = 'kk_token';
 
+// Pada endpoint ini 401 berarti password salah, bukan sesi yang habis.
+const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/register'];
+
 export function getToken() {
   try {
     return localStorage.getItem(TOKEN_KEY);
@@ -28,6 +31,17 @@ export function setToken(token) {
   } catch {
     /* penyimpanan diblokir: sesi hanya berlaku di memori */
   }
+}
+
+/**
+ * Token tidak valid lagi (mis. database di-reset atau akun dinonaktifkan):
+ * hapus token dan muat ulang supaya aplikasi kembali ke halaman login.
+ * Dicek getToken() agar tidak reload berulang saat memang belum login.
+ */
+function handleExpiredSession(path, status) {
+  if (status !== 401 || AUTH_ENTRY_PATHS.includes(path) || !getToken()) return;
+  setToken(null);
+  window.location.reload();
 }
 
 /** Satu pintu untuk semua pemanggilan API. body: objek biasa atau FormData. */
@@ -65,6 +79,7 @@ export async function api(method, path, body) {
   }
 
   const res = await fetch(BASE + path, { method, headers, body: payload });
+  handleExpiredSession(path, res.status);
   if (res.status === 204) return null;
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, json.message || `Error ${res.status}`, json.errors || null);
@@ -78,6 +93,7 @@ export async function download(path, filename) {
   const headers = { Accept: '*/*' };
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(BASE + path, { headers });
+  handleExpiredSession(path, res.status);
   if (!res.ok) throw new ApiError(res.status, 'Gagal mengunduh file.');
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');

@@ -259,15 +259,15 @@ export default function Layout() {
               </NavLink>
             </li>
             <li>
-              <NavLink to="/proyek" end className={({ isActive }) => `tree-link${isActive ? ' active' : ''}`} title="Proyek">
-                <Icon name="folder" />
-                {!collapsed && <span className="name">Proyek</span>}
-              </NavLink>
-            </li>
-            <li>
               <NavLink to="/tugas" className={({ isActive }) => `tree-link${isActive ? ' active' : ''}`} title="Tugas">
                 <Icon name="check" />
                 {!collapsed && <span className="name">Tugas</span>}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/proyek" end className={({ isActive }) => `tree-link${isActive ? ' active' : ''}`} title="Proyek">
+                <Icon name="folder" />
+                {!collapsed && <span className="name">Proyek</span>}
               </NavLink>
             </li>
             <li>

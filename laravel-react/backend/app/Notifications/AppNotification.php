@@ -2,10 +2,15 @@
 
 namespace App\Notifications;
 
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
-class AppNotification extends Notification
+// Dikirim lewat antrean. Dengan QUEUE_CONNECTION=sync (default .env) tetap langsung; dengan database perlu `php artisan queue:work`.
+class AppNotification extends Notification implements ShouldQueue
 {
+    use Queueable;
+
     public function __construct(
         public string $title,
         public string $body = '',

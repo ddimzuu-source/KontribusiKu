@@ -14,6 +14,14 @@ Base URL: `/api`. Semua request/response JSON. Header: `Authorization: Bearer <t
 ```
 Status: 401 belum login/kredensial salah, 403 tidak berhak, 404, 409 konflik, 422 validasi.
 
+## Pagination (opsional)
+Berlaku untuk `GET /tasks`, `GET /projects/{id}/tasks`, `GET /tasks/{id}/comments`, `GET /projects/{id}/comments`, dan `GET /notifications`.
+- Tanpa `page`: respons berisi daftar penuh (notifikasi: 50 terbaru), tanpa `meta`.
+- Dengan `page` (dan `per_page`, default 20, maks 100): respons berisi `data` + `meta`.
+```json
+{ "data": [], "meta": { "current_page": 1, "per_page": 20, "total": 3, "last_page": 1 } }
+```
+
 ## Auth
 | Method | Path | Body | Respon |
 |---|---|---|---|

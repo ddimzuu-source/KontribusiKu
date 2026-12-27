@@ -8,6 +8,8 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use App\Notifications\AppNotification;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -71,5 +73,42 @@ abstract class ApiController extends Controller
     protected function memberIds(Project $project): array
     {
         return DB::table('project_members')->where('project_id', $project->id)->pluck('user_id')->all();
+    }
+
+    /**
+     * Daftar dengan pagination opsional.
+     * Tanpa ?page= respons tetap daftar penuh (frontend tidak perlu berubah).
+     * Dengan ?page= (dan ?per_page=, default 20, maks 100) respons berisi data + meta.
+     *
+     * @param  Builder|Relation|iterable  $source  query (dipaginasi di database) atau koleksi (dipaginasi di memori)
+     */
+    protected function listPayload(Request $request, $source, callable $map): array
+    {
+        $isQuery = $source instanceof Builder || $source instanceof Relation;
+
+        if (!$request->has('page')) {
+            $items = $isQuery ? $source->get() : $source;
+            return ['data' => collect($items)->map($map)->values()];
+        }
+
+        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
+        $page = max((int) $request->query('page', 1), 1);
+
+        if ($isQuery) {
+            $paginator = $source->paginate($perPage, ['*'], 'page', $page);
+            $items = collect($paginator->items());
+            $total = $paginator->total();
+            $lastPage = $paginator->lastPage();
+        } else {
+            $all = collect($source)->values();
+            $total = $all->count();
+            $items = $all->forPage($page, $perPage);
+            $lastPage = max((int) ceil($total / $perPage), 1);
+        }
+
+        return [
+            'data' => $items->map($map)->values(),
+            'meta' => ['current_page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => $lastPage],
+        ];
     }
 }

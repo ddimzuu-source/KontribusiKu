@@ -125,4 +125,131 @@ class BackendExtraTest extends TestCase
         $ids = array_column($this->getJson("/api/projects/{$p->id}/tasks")->assertOk()->json('data'), 'id');
         $this->assertSame([$open->id, $done->id], $ids);
     }
+
+    public function test_project_must_be_archived_before_delete(): void
+    {
+        $leader = $this->user();
+        $p = $this->project($leader);
+
+        Sanctum::actingAs($leader);
+        $this->deleteJson("/api/projects/{$p->id}")->assertStatus(409);
+        $this->assertDatabaseHas('projects', ['id' => $p->id]);
+
+        $this->postJson("/api/projects/{$p->id}/archive")->assertOk();
+        $this->deleteJson("/api/projects/{$p->id}")->assertNoContent();
+        $this->assertDatabaseMissing('projects', ['id' => $p->id]);
+    }
+
+    public function test_deadline_reminder_sent_once_per_day_to_assignees(): void
+    {
+        $leader = $this->user();
+        $member = $this->user();
+        $p = $this->project($leader, [$member]);
+        $task = $p->tasks()->create([
+            'title' => 'Laporan BAB 2',
+            'deadline' => now()->addDay()->toDateString(),
+            'status' => 'todo',
+            'created_by' => $leader->id,
+        ]);
+        $task->assignees()->sync([$member->id]);
+
+        // Tugas dengan deadline jauh di depan dan tugas yang sudah selesai tidak diingatkan.
+        $far = $p->tasks()->create(['title' => 'Jauh', 'deadline' => now()->addDays(30)->toDateString(), 'status' => 'todo', 'created_by' => $leader->id]);
+        $far->assignees()->sync([$member->id]);
+        $doneTask = $p->tasks()->create(['title' => 'Selesai', 'deadline' => now()->addDay()->toDateString(), 'status' => 'done', 'created_by' => $leader->id]);
+        $doneTask->assignees()->sync([$member->id]);
+
+        $this->artisan('kk:remind-deadlines')->assertSuccessful();
+        $this->artisan('kk:remind-deadlines')->assertSuccessful();
+
+        $notes = DB::table('notifications')->where('notifiable_id', $member->id)->get();
+        $this->assertCount(1, $notes);
+        $this->assertStringContainsString('Laporan BAB 2', json_decode($notes->first()->data, true)['body']);
+    }
+
+    public function test_comments_are_recorded_in_activity_log(): void
+    {
+        $leader = $this->user();
+        $p = $this->project($leader);
+
+        Sanctum::actingAs($leader);
+        $this->postJson("/api/projects/{$p->id}/comments", ['body' => 'Pengumuman uji'])->assertStatus(201);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'project_id' => $p->id,
+            'user_id' => $leader->id,
+            'action' => 'comment.created',
+        ]);
+    }
+
+    public function test_comment_list_paginates_only_when_page_is_given(): void
+    {
+        $leader = $this->user();
+        $p = $this->project($leader);
+
+        Sanctum::actingAs($leader);
+        for ($i = 1; $i <= 3; $i++) {
+            $this->postJson("/api/projects/{$p->id}/comments", ['body' => "Pengumuman {$i}"])->assertStatus(201);
+        }
+
+        // Tanpa ?page= tetap daftar penuh dan tanpa meta.
+        $this->getJson("/api/projects/{$p->id}/comments")->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonMissingPath('meta');
+
+        $this->getJson("/api/projects/{$p->id}/comments?page=2&per_page=2")->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('meta.current_page', 2);
+    }
+
+    public function test_task_list_paginates_in_auto_pin_order(): void
+    {
+        $leader = $this->user();
+        $p = $this->project($leader);
+        foreach (['A', 'B', 'C'] as $i => $title) {
+            $p->tasks()->create(['title' => $title, 'deadline' => now()->addDays(20 + $i)->toDateString(), 'status' => 'todo', 'created_by' => $leader->id]);
+        }
+
+        Sanctum::actingAs($leader);
+        $this->getJson("/api/projects/{$p->id}/tasks?page=1&per_page=2")->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.title', 'A')
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.last_page', 2);
+
+        $this->getJson("/api/projects/{$p->id}/tasks?page=2&per_page=2")->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'C');
+    }
+
+    public function test_register_only_accepts_campus_email_when_configured(): void
+    {
+        config(['kontribusiku.allowed_email_domains' => ['univ.ac.id']]);
+        $payload = fn (string $email) => [
+            'name' => 'Mahasiswa',
+            'email' => $email,
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ];
+
+        $this->postJson('/api/auth/register', $payload('orang@gmail.com'))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+        $this->postJson('/api/auth/register', $payload('orang@univ.ac.id'))->assertStatus(201);
+        $this->postJson('/api/auth/register', $payload('dosen@mahasiswa.univ.ac.id'))->assertStatus(201);
+    }
+
+    public function test_login_requires_campus_email_except_admin(): void
+    {
+        config(['kontribusiku.allowed_email_domains' => ['univ.ac.id']]);
+        User::factory()->create(['email' => 'mhs@univ.ac.id', 'password' => 'password123']);
+        User::factory()->create(['email' => 'orang@gmail.com', 'password' => 'password123']);
+        User::factory()->create(['email' => 'admin@gmail.com', 'password' => 'password123', 'role' => 'admin']);
+
+        $this->postJson('/api/auth/login', ['email' => 'mhs@univ.ac.id', 'password' => 'password123'])->assertOk();
+        $this->postJson('/api/auth/login', ['email' => 'orang@gmail.com', 'password' => 'password123'])->assertStatus(403);
+        $this->postJson('/api/auth/login', ['email' => 'admin@gmail.com', 'password' => 'password123'])->assertOk();
+    }
 }

@@ -11,6 +11,14 @@ return [
         'revision_penalty' => 2,
     ],
 
+    // Domain email kampus yang boleh mendaftar, dipisah koma. Kosong = semua email boleh.
+    // Contoh di .env: KK_ALLOWED_EMAIL_DOMAINS=univ.ac.id,student.univ.ac.id
+    // Subdomain ikut diterima (mahasiswa.univ.ac.id cocok dengan univ.ac.id).
+    'allowed_email_domains' => array_values(array_filter(array_map(
+        fn (string $d) => ltrim(trim($d), '@'),
+        explode(',', env('KK_ALLOWED_EMAIL_DOMAINS', ''))
+    ))),
+
     'upload' => [
         'max_kb' => 10240,
         'mimes' => 'pdf,doc,docx,ppt,pptx,xls,xlsx,zip,png,jpg,jpeg,txt',

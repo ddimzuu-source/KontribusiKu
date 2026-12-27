@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // API memakai token Bearer (Sanctum), jadi tidak perlu CSRF untuk /api.
         $middleware->alias(['admin' => \App\Http\Middleware\EnsureAdmin::class]);
     })
+    ->withCommands([
+        \App\Console\Commands\SendDeadlineReminders::class,
+    ])
     ->withExceptions(function (Exceptions $exceptions) {
         //
     })->create();

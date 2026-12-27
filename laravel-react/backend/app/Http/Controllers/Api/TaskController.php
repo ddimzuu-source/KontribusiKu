@@ -19,8 +19,8 @@ class TaskController extends ApiController
     public function index(Request $request, Project $project): JsonResponse
     {
         $this->requireMember($request, $project);
-        $tasks = $this->withRels($project->tasks())->get();
-        return response()->json(['data' => Task::sortAutoPin($tasks)->map->toApi()->values()]);
+        $tasks = Task::sortAutoPin($this->withRels($project->tasks())->get());
+        return response()->json($this->listPayload($request, $tasks, fn (Task $t) => $t->toApi()));
     }
 
     /** Tugas lintas proyek yang diikuti user (halaman Tugas). */
@@ -37,7 +37,8 @@ class TaskController extends ApiController
             $query->where('status', $request->query('status'));
         }
 
-        return response()->json(['data' => Task::sortAutoPin($query->get())->map->toApi()->values()]);
+        $tasks = Task::sortAutoPin($query->get());
+        return response()->json($this->listPayload($request, $tasks, fn (Task $t) => $t->toApi()));
     }
 
     public function store(Request $request, Project $project): JsonResponse

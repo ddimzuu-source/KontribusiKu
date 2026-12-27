@@ -87,6 +87,8 @@ class ProjectController extends ApiController
     public function destroy(Request $request, Project $project)
     {
         $this->requireLeader($request, $project);
+        // Hapus permanen hanya boleh setelah proyek diarsipkan lebih dulu, supaya tidak terhapus tidak sengaja.
+        abort_unless($project->status === 'archived', 409, 'Arsipkan proyek dulu sebelum menghapus.');
         $project->delete();
         return response()->noContent();
     }

@@ -28,6 +28,7 @@ class CommentController extends ApiController
             \DB::table('project_members')->where('project_id', $project->id)->where('role', 'leader')->pluck('user_id')
         );
         $this->notify($targets, 'Komentar baru di tugas', $task->title, "/tugas/{$task->id}", $request->user()->id);
+        $this->log($project, $request->user(), 'comment.created', 'Tugas: ' . $task->title);
 
         return response()->json(['data' => $comment->toApi(true)], 201);
     }
@@ -45,6 +46,7 @@ class CommentController extends ApiController
         $this->requireActive($project);
         $comment = $this->create($request, $project);
         $this->notify($this->memberIds($project), 'Pengumuman baru dari leader', $project->title, "/proyek/{$project->id}", $request->user()->id);
+        $this->log($project, $request->user(), 'comment.created', 'Pengumuman proyek');
         return response()->json(['data' => $comment->toApi(true)], 201);
     }
 
@@ -60,9 +62,12 @@ class CommentController extends ApiController
     private function list(Request $request, $relation, string $role): JsonResponse
     {
         $uid = $request->user()->id;
-        $items = $relation->with('user')->orderBy('id')->get()
-            ->map(fn (Comment $c) => $c->toApi($c->user_id === $uid || $role === 'leader'));
-        return response()->json(['data' => $items->values()]);
+        $source = $relation->with('user')->orderBy('id');
+        return response()->json($this->listPayload(
+            $request,
+            $source,
+            fn (Comment $c) => $c->toApi($c->user_id === $uid || $role === 'leader'),
+        ));
     }
 
     private function create(Request $request, $commentable): Comment
