@@ -37,7 +37,12 @@ export async function api(method, path, body) {
     let payload = body;
     if (body instanceof FormData) {
       const f = body.get('file');
-      payload = { type: body.get('type'), note: body.get('note') || '', file_name: f && f.name ? f.name : null };
+      payload = {
+        type: body.get('type'),
+        link_url: body.get('link_url') || null,
+        note: body.get('note') || '',
+        file_name: f && f.name ? f.name : null,
+      };
     }
     try {
       return await mock.handle(method, path, payload, getToken());

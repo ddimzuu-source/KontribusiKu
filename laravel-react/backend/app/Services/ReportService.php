@@ -27,7 +27,7 @@ class ReportService
             $mine = $tasks->filter(fn (Task $t) => $t->assignees->contains('id', $m->id));
             $done = $mine->where('status', 'done');
             $subs = $mine->flatMap->submissions->where('user_id', $m->id);
-            $revisions = $mine->flatMap->submissions->where('status', 'revision')->count();
+            $revisions = $subs->where('status', 'revision')->count();
 
             $points = 0;
             foreach ($done as $t) {

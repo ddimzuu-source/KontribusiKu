@@ -25,9 +25,10 @@ export default function TaskDetail() {
 
   const t = task.data.data;
   const myRole = project.data?.data.my_role;
+  const isArchived = project.data?.data.status === 'archived';
   const isLeader = myRole === 'leader';
   const isAssignee = t.assignees.some((a) => a.id === user.id);
-  const canMove = (isAssignee || isLeader) && !['submitted', 'done'].includes(t.status);
+  const canMove = !isArchived && (isAssignee || isLeader) && !['submitted', 'done'].includes(t.status);
   const reload = () => task.reload();
 
   const act = async (fn, okText) => {
@@ -71,16 +72,17 @@ export default function TaskDetail() {
             {t.status === 'in_progress' && <button className="btn" onClick={() => setStatus('todo')}>Kembalikan ke belum dikerjakan</button>}
           </div>
         )}
-        {isLeader && (
+        {isLeader && !isArchived && (
           <div className="row wrap">
             <button className="btn" onClick={() => setEditing(true)}>Ubah tugas</button>
             <button className="btn danger" onClick={remove}>Hapus</button>
           </div>
         )}
+        {isArchived && <p className="muted small">Proyek sudah diarsipkan. Tugas hanya dapat dibaca.</p>}
         {err && <p className="error" role="alert">{err}</p>}
       </section>
 
-      {isAssignee && !['submitted', 'done'].includes(t.status) && (
+      {isAssignee && !isArchived && !['submitted', 'done'].includes(t.status) && (
         <SubmitForm taskId={t.id} onDone={() => { toast('Pengumpulan terkirim'); reload(); }} />
       )}
 
@@ -88,11 +90,11 @@ export default function TaskDetail() {
         <h2>Pengumpulan</h2>
         {t.submissions.length === 0 && <p className="muted">Belum ada pengumpulan.</p>}
         {t.submissions.map((s) => (
-          <SubmissionItem key={s.id} s={s} isLeader={isLeader} onReviewed={() => { toast('Review tersimpan'); reload(); }} />
+          <SubmissionItem key={s.id} s={s} isLeader={isLeader} isArchived={isArchived} onReviewed={() => { toast('Review tersimpan'); reload(); }} />
         ))}
       </section>
 
-      <CommentsPanel taskId={t.id} isLeader={isLeader} />
+      <CommentsPanel taskId={t.id} isLeader={isLeader} isArchived={isArchived} />
 
       {editing && (
         <Modal title="Ubah tugas" onClose={() => setEditing(false)}>
@@ -159,12 +161,12 @@ function SubmitForm({ taskId, onDone }) {
   );
 }
 
-function SubmissionItem({ s, isLeader, onReviewed }) {
+function SubmissionItem({ s, isLeader, isArchived, onReviewed }) {
   const { user } = useAuth();
   const toast = useToast();
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const canReview = isLeader && s.status === 'pending' && s.user.id !== user.id;
+  const canReview = isLeader && !isArchived && s.status === 'pending' && s.user.id !== user.id;
 
   const review = async (decision) => {
     setError('');
@@ -222,7 +224,7 @@ function SubmissionItem({ s, isLeader, onReviewed }) {
   );
 }
 
-function CommentsPanel({ taskId, isLeader }) {
+function CommentsPanel({ taskId, isLeader, isArchived }) {
   const { user } = useAuth();
   const toast = useToast();
   const list = useAsync(() => api('GET', `/tasks/${taskId}/comments`), [taskId]);
@@ -262,11 +264,15 @@ function CommentsPanel({ taskId, isLeader }) {
           </li>
         ))}
       </ul>
-      <form className="row wrap" onSubmit={send}>
-        <input aria-label="Tulis komentar" placeholder={`Komentar sebagai ${user.name}`} value={body} onChange={(e) => setBody(e.target.value)} style={{ flex: 1 }} />
-        <button className="btn primary">Kirim</button>
-      </form>
-      {!isLeader && <p className="muted small">Semua anggota proyek bisa menulis komentar di tugas.</p>}
+      {isArchived ? (
+        <p className="muted small">Proyek sudah diarsipkan. Komentar baru dinonaktifkan.</p>
+      ) : (
+        <form className="row wrap" onSubmit={send}>
+          <input aria-label="Tulis komentar" placeholder={`Komentar sebagai ${user.name}`} value={body} onChange={(e) => setBody(e.target.value)} style={{ flex: 1 }} />
+          <button className="btn primary">Kirim</button>
+        </form>
+      )}
+      {!isLeader && !isArchived && <p className="muted small">Semua anggota proyek bisa menulis komentar di tugas.</p>}
     </section>
   );
 }

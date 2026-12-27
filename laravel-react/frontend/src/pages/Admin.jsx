@@ -37,7 +37,7 @@ export default function Admin() {
                   <td>{u.name}</td>
                   <td>{u.email}</td>
                   <td>
-                    <select aria-label={`Peran ${u.name}`} value={u.role} onChange={(e) => update(u.id, { role: e.target.value })}>
+                    <select aria-label={`Peran ${u.name}`} value={u.role} disabled={u.id === user.id} onChange={(e) => update(u.id, { role: e.target.value })}>
                       <option value="user">Pengguna</option>
                       <option value="admin">Admin</option>
                     </select>
