@@ -30,16 +30,17 @@ export default function ProyekDetail() {
   const isLeader = p.my_role === 'leader';
   const isArchived = p.status === 'archived';
 
-  const toggleArchive = async () => {
+    const toggleArchive = async () => {
     try {
       await api('POST', `/projects/${p.id}/${p.status === 'archived' ? 'unarchive' : 'archive'}`);
       toast('Status proyek diperbarui');
+      window.dispatchEvent(new Event('kk:projects-changed'));
       project.reload();
     } catch (e) {
       toast(errorText(e), 'err');
     }
   };
-
+  
   const remove = async () => {
     if (!window.confirm('Hapus proyek ini beserta tugasnya?')) return;
     try {

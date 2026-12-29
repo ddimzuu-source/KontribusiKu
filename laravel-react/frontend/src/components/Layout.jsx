@@ -172,6 +172,14 @@ export default function Layout() {
   const [showArchive, setShowArchive] = useState(false);
   const [q, setQ] = useState('');
   const [projects, setProjects] = useState([]);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  // Halaman proyek mengirim sinyal ini setelah arsip/aktifkan, supaya sidebar ikut diperbarui.
+  useEffect(() => {
+    const onChanged = () => setReloadTick((n) => n + 1);
+    window.addEventListener('kk:projects-changed', onChanged);
+    return () => window.removeEventListener('kk:projects-changed', onChanged);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -179,7 +187,7 @@ export default function Layout() {
       .then((r) => alive && setProjects(r.data ?? []))
       .catch(() => {});
     return () => { alive = false; };
-  }, [pathname]);
+  }, [pathname, reloadTick]);
 
   const { activeProjects, archivedProjects } = useMemo(() => {
     const query = q.trim().toLowerCase();
